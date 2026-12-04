@@ -74,10 +74,7 @@ CapStone — local Hermes, terminal only
 5) Pull a GGUF model from a Hugging Face URL
 6) Select an installed GGUF model
 7) Edit the AI's standing instructions (prompt.txt)
-8) Serve the local model only
-10) USB toolkit (tools, local self-test, offline repair)
 11) Test installed GGUF models (optional performance benchmark)
-12) Temporary File Management
 0) Exit''')
         try:
             choice = input('Choose: ').strip()
@@ -101,17 +98,9 @@ CapStone — local Hermes, terminal only
                     active_model = str(selected)
             elif choice == '7':
                 edit('prompt.txt')
-            elif choice == '8':
-                run('--serve-only', active_model=active_model)
-            elif choice == '12':
-                from temporary_workspace import menu as temporary_menu
-                temporary_menu()
             elif choice == '11':
                 from fit_benchmark import run_benchmarks
                 run_benchmarks()
-            elif choice == '10':
-                from toolkit_tools import menu as toolkit_menu
-                toolkit_menu()
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             print(str(exc))
         except KeyboardInterrupt:
