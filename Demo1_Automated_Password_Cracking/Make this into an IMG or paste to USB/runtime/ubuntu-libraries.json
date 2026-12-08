@@ -1,0 +1,21 @@
+{
+  "distribution": "Ubuntu 26.04",
+  "packages": [
+    {
+      "file": "libstdc++6_16-20260322-1ubuntu1_amd64.deb",
+      "sha256": "a32b9ad585e39bdc7bd15d1eae6293461e6d466859a1dd2f7862d1e40f89b9d8",
+      "size": 842676
+    },
+    {
+      "file": "libgomp1_16-20260322-1ubuntu1_amd64.deb",
+      "sha256": "add19738c63794d2aa9ac529d3b8aebe2e88980faecb6c1c59f07aefd6c3c314",
+      "size": 162278
+    },
+    {
+      "file": "libgcc-s1_16-20260322-1ubuntu1_amd64.deb",
+      "sha256": "2fb4d81c14fdf34251639ae82f5181f9f98480ea16125d535571ac1be9db3065",
+      "size": 80312
+    }
+  ],
+  "source": "Ubuntu archive, APT InRelease signatures and package checksums verified"
+}
