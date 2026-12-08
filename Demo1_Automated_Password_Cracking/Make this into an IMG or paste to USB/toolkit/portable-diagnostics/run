@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -eq 0 ]; then
+    echo "Usage: $0 {file|jq|objdump|readelf|strings} [arguments...]" >&2
+    exit 2
+fi
+
+tool=$1
+shift
+case "$tool" in
+    file|jq|objdump|readelf|strings) ;;
+    *)
+        echo "Unknown diagnostics tool: $tool" >&2
+        exit 2
+        ;;
+esac
+
+toolkit_dir=$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd)
+export LD_LIBRARY_PATH="$toolkit_dir/lib"
+export MAGIC="$toolkit_dir/share/misc/magic.mgc"
+exec "$toolkit_dir/libexec/$tool.real" "$@"
