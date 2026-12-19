@@ -38,6 +38,7 @@ def benchmark_candidate(path, config, hardware, report, root=ROOT):
     active = capstone.runtime_config(config, 'llama.cpp', str(path))
     validate_server_args(active)
     active['_fit_single_attempt'] = True
+    iteration = None
     server = Server(active)
     tracker = create_tracker(path, active, hardware, report, root)
     try:
@@ -70,6 +71,10 @@ def benchmark_candidate(path, config, hardware, report, root=ROOT):
                      tool_reliability='Not tested; no tools or tasks executed')
         return True
     except (OSError, ValueError, RuntimeError) as exc:
+        if isinstance(exc, TimeoutError):
+            stage = f'repetition {iteration + 1}' if iteration is not None else 'startup'
+            threads = active.get('threads') or 'automatic'
+            print(f'Benchmark timeout during {stage}. CPU threads: {threads}. Check system load.')
         report.write('BENCHMARK FAILURE', model=path, error=str(exc))
         if tracker:
             process = server.process
@@ -84,7 +89,8 @@ def benchmark_candidate(path, config, hardware, report, root=ROOT):
 def run_benchmarks(root=ROOT):
     report = DiagnosticRun('EXPLICIT INSTALLED MODEL BENCHMARK', root)
     try:
-        config = json.loads((root / 'config.json').read_text())
+        from settings_check import load_settings
+        config = load_settings(root)
         hardware = detect_hardware(config, root)
         report.write('HOST HARDWARE', **hardware)
         rows = rank_models(config, hardware, root)

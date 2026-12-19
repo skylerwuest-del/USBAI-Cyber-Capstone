@@ -42,7 +42,8 @@ def check(root=ROOT):
     if python.is_file() and not os.access(python, os.X_OK):
         errors.append('Portable Python is not executable')
     try:
-        config = json.loads((root / 'config.json').read_text())
+        from settings_check import load_settings
+        config = load_settings(root)
         server = root / config['server']
         if not server.is_file() or not os.access(server, os.X_OK):
             errors.append('Missing or non-executable model server: ' + str(server))

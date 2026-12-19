@@ -1,3 +1,8 @@
+# Architecture scope
+
+Historical x86-64 results below do not establish native ARM compatibility.
+ARM-specific installation and hardware tests remain outstanding.
+
 # GGUF-only source cleanup — 2026-11-03
 
 The active application now supports GGUF models through llama.cpp only, with the

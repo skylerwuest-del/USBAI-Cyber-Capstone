@@ -29,7 +29,7 @@ def main():
 AirLLM + Hermes — CPU, terminal only
 1) Start interactive Hermes with AirLLM
 2) Run/resume tasks.txt with AirLLM, then close processes and exit
-3) Download/select a Transformers model from a Hugging Face URL
+3) Show offline model information
 4) Select an installed Transformers model
 5) Edit tasks.txt
 6) Show AirLLM task progress
@@ -47,17 +47,11 @@ Enter) Back''')
                     return 'completed'
                 print('Run stopped; unfinished progress retained.')
             elif choice == '3':
-                value = input('Hugging Face Transformers repository URL: ').strip()
-                if not value:
-                    continue
-                code = subprocess.call([sys.executable, '-s', '-B', str(ROOT / 'airllm_experiment.py'),
-                                        '--prepare', '--model', value], cwd=ROOT)
-                if code:
-                    print('Model preparation failed; previous selection retained.')
+                print('Offline mode. Use option 4 for installed models.')
             elif choice == '4':
                 models = sorted(p.parent for p in (ROOT / 'airllm/models').glob('*/config.json'))
                 if not models:
-                    print('No downloaded Transformers models; use option 3.')
+                    print('No installed Transformers models.')
                     continue
                 for index, model in enumerate(models, 1):
                     print(str(index) + ') ' + model.name)

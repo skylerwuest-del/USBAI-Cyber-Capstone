@@ -8,8 +8,8 @@ def selected_model(root, selection):
     # Recognize the configured folder even before it has been populated.
     if path.is_dir() or path.suffix.lower() != '.gguf':
         from models_menu import selectable_names, shard_group
-        files = {str(item.relative_to(path)): item for item in path.rglob('*.gguf')
-                 if item.is_file() and item.resolve().is_relative_to(path.resolve())}
+        files = {str(item.relative_to(path)): item for item in path.rglob('*')
+                 if item.suffix.lower() == '.gguf' and item.is_file() and item.resolve().is_relative_to(path.resolve())}
         for name in selectable_names(files):
             try:
                 shard_group(name, files)

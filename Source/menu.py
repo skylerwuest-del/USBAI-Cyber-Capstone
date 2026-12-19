@@ -71,7 +71,7 @@ CapStone — local Hermes, terminal only
 2) Edit preordained tasks (tasks.txt)
 3) Run/resume tasks, then close all CapStone processes and exit
 4) Show task progress
-5) Pull a GGUF model from a Hugging Face URL
+5) Show offline model information
 6) Select an installed GGUF model
 7) Edit the AI's standing instructions (prompt.txt)
 11) Test installed GGUF models (optional performance benchmark)
@@ -91,9 +91,11 @@ CapStone — local Hermes, terminal only
                 print('Run interrupted or failed; progress retained. Exit code: ' + str(code))
             elif choice == '4':
                 run('--status')
-            elif choice in ('5', '6'):
-                from models_menu import pull, choose_installed
-                selected = (pull if choice == '5' else choose_installed)()
+            elif choice == '5':
+                print('Offline mode. Downloads are limited to setup. Use 6 for installed models.')
+            elif choice == '6':
+                from models_menu import choose_installed
+                selected = choose_installed()
                 if selected is not None:
                     active_model = str(selected)
             elif choice == '7':
@@ -101,6 +103,8 @@ CapStone — local Hermes, terminal only
             elif choice == '11':
                 from fit_benchmark import run_benchmarks
                 run_benchmarks()
+            else:
+                print("Choose a listed menu number.")
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             print(str(exc))
         except KeyboardInterrupt:

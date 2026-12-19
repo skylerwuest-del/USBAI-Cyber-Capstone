@@ -54,6 +54,53 @@ def verify_session():
         raise RuntimeError('Real Hermes startup verification failed; see logs/setup.log and llm-fit-diagnostics.txt')
 
 
+def select_setup_model(root):
+    """Keep a valid selection or choose from local GGUFs while holding the runner lock."""
+    from gguf_metadata import read_metadata
+    from llm_fit import installed_models
+    from model_selection import selected_model
+    from models_menu import select, shard_group, SPLIT
+    from settings_check import load_settings
+
+    config = load_settings(root)
+    inventory = installed_models(root, for_ranking=False)
+    candidates = []
+    for path, error in inventory:
+        if error:
+            continue
+        try:
+            members = [path]
+            if SPLIT.fullmatch(path.name):
+                files = {p.name: p for p in path.parent.iterdir()
+                         if p.suffix.lower() == '.gguf' and p.is_file()
+                         and p.resolve().is_relative_to((root / 'models').resolve())}
+                members = [files[name] for name in shard_group(path.name, files)]
+            if all(read_metadata(member)['tensor_count'] for member in members):
+                candidates.append(path)
+        except (OSError, ValueError) as exc:
+            print(f'Skipping {path.name}: {exc}')
+    try:
+        current = selected_model(root, config['model'])
+    except RuntimeError:
+        current = None
+    if current in candidates:
+        return
+    if not candidates:
+        raise RuntimeError('No valid installed GGUF available. Setup stopped before downloading assets.')
+    labels = [str(path.relative_to(root)) for path in candidates]
+    index = 0
+    if len(labels) > 1:
+        try:
+            index = select(labels, 'Choose the default model for setup')
+        except EOFError:
+            index = None
+        if index is None:
+            raise RuntimeError('Model selection cancelled before downloading assets.')
+    config['model'] = labels[index]
+    atomic_json(root / 'config.json', config)
+    print('Selected installed model: ' + labels[index])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--offline', action='store_true', help='Repair exclusively from an already prepared cache')
@@ -68,7 +115,8 @@ def main(argv=None):
     (ROOT / 'logs').mkdir(exist_ok=True)
     (ROOT / 'state').mkdir(exist_ok=True)
     offline = ['--offline'] if args.offline else []
-    model_files = list((ROOT / 'models').rglob('*.gguf'))
+    model_files = [p for p in (ROOT / 'models').rglob('*')
+                   if p.is_file() and p.suffix.lower() == '.gguf']
     env = dict(os.environ, PYTHONNOUSERSITE='1', PYTHONDONTWRITEBYTECODE='1')
     for key in ('PYTHONHOME', 'PYTHONPATH', 'VIRTUAL_ENV'):
         env.pop(key, None)
@@ -82,6 +130,8 @@ def main(argv=None):
     with instance_lock(ROOT / 'state/setup.lock'):
         atomic_json(ROOT / 'state/setup-ready.json', dict(ready=False, stage='preparing'))
         with instance_lock(ROOT / 'state/runner.lock'):
+            if model_files:
+                select_setup_model(ROOT)
             run('Preparing llama.cpp and cached runtime libraries...',
                 [sys.executable, '-B', str(ROOT / 'setup.py'), *(['--runtime-only'] if model_files else []), *offline])
         run('Preparing portable Python, Hermes SDK and verified dependency wheels...',

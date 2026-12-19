@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import setup
 import setup_hermes
 import prepare
+from test_llm_fit import fixture
 
 
 class SetupTests(unittest.TestCase):
@@ -112,10 +113,56 @@ class SetupTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'run bash setup.sh online'):
                 setup.ensure_asset(asset, path, offline=True)
 
+    def test_stale_model_stops_before_download(self):
+        (self.root / 'models').mkdir()
+        (self.root / 'models/local.GGUF').touch()
+        (self.root / 'config.json').write_text(json.dumps(
+            {'model': 'models/missing.gguf', 'server': 'runtime/llama-server'}))
+        with patch.object(prepare, 'ROOT', self.root), \
+             patch.object(prepare.platform, 'system', return_value='Linux'), \
+             patch.object(prepare.platform, 'machine', return_value='aarch64'), \
+             patch.object(prepare.subprocess, 'run') as run, \
+             self.assertRaisesRegex(RuntimeError, 'before downloading'):
+            prepare.main([])
+        run.assert_not_called()
+
+    def test_setup_model_selection_is_local_and_preserves_saved_choice(self):
+        selected = self.root / 'config.json'
+        selected.write_text(json.dumps({'model': 'missing.gguf', 'server': 'server', 'threads': 2}))
+        first = fixture(self.root / 'models/b.gguf', parameters=1)
+        with patch('urllib.request.urlopen', side_effect=AssertionError('network')):
+            prepare.select_setup_model(self.root)
+            self.assertEqual(json.loads(selected.read_text())['model'], 'models/b.gguf')
+            fixture(first.with_name('a.gguf'), parameters=1)
+            original = selected.read_bytes()
+            with patch('builtins.input', side_effect=AssertionError('unexpected prompt')):
+                prepare.select_setup_model(self.root)
+            self.assertEqual(original, selected.read_bytes())
+            selected.write_text(json.dumps({'model': 'missing.gguf', 'server': 'server', 'threads': 2}))
+            original = selected.read_bytes()
+            with patch('builtins.input', return_value=''), self.assertRaisesRegex(RuntimeError, 'cancelled'):
+                prepare.select_setup_model(self.root)
+            self.assertEqual(original, selected.read_bytes())
+            with patch('builtins.input', return_value='1'):
+                prepare.select_setup_model(self.root)
+            self.assertEqual(json.loads(selected.read_text()), {'model': 'models/a.gguf', 'server': 'server', 'threads': 2})
+
+    def test_setup_skips_a_group_with_unreadable_later_shard(self):
+        config = self.root / 'config.json'
+        config.write_text(json.dumps({'model': 'missing.gguf', 'server': 'server'}))
+        saved = config.read_bytes()
+        first = fixture(self.root / 'models/a-00001-of-00002.gguf', parameters=1)
+        first.with_name('a-00002-of-00002.gguf').write_bytes(b'GGUF')
+        with self.assertRaisesRegex(RuntimeError, 'No valid installed GGUF'):
+            prepare.select_setup_model(self.root)
+        self.assertEqual(config.read_bytes(), saved)
+
     def test_single_setup_preserves_installed_models_and_verifies_real_startup(self):
         model = self.root / 'models/installed.gguf'
         model.parent.mkdir()
-        model.write_bytes(b'unchanged synthetic model')
+        (self.root / 'config.json').write_text(json.dumps(
+            {'model': 'models/installed.gguf', 'server': 'runtime/llama-server'}))
+        fixture(model, parameters=1)
         before = model.read_bytes()
         python = self.root / 'hermes/python/bin/python3.12'
         python.parent.mkdir(parents=True)
@@ -136,9 +183,11 @@ class SetupTests(unittest.TestCase):
         self.assertTrue(json.loads((self.root / 'state/setup-ready.json').read_text())['ready'])
 
     def test_offline_master_passes_offline_to_both_helpers(self):
+        (self.root / 'config.json').write_text(json.dumps(
+            {'model': 'models/test.gguf', 'server': 'runtime/llama-server'}))
         model = self.root / 'models/test.gguf'
         model.parent.mkdir()
-        model.touch()
+        fixture(model, parameters=1)
         with patch.object(prepare, 'ROOT', self.root), \
              patch.object(prepare.platform, 'system', return_value='Linux'), \
              patch.object(prepare.platform, 'machine', return_value='aarch64'), \

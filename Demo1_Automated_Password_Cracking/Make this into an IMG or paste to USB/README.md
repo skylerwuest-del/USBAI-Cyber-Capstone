@@ -28,13 +28,12 @@ normal Unix executable bits.
    closes Hermes, its tracked processes and the model server, flushes USB writes, and
    exits the launcher when the queue is complete.
 4. Show progress: display `state/task-loop.json`.
-5. Pull a GGUF from a Hugging Face URL: choose a quantization, download it to the USB,
-   verify its published SHA-256 and select it. Split GGUFs are downloaded together.
+5. Show the offline model policy.
 6. Select an installed GGUF.
 7. Edit `prompt.txt`: standing instructions included in worker/chat sessions.
 8. Serve only: terminal-only model service; Ctrl+C shuts it down.
 9. AirLLM + Hermes: interactive terminal/file tools or the autonomous task queue,
-   with Transformers model download and selection.
+   with local Transformers model selection.
 10. USB toolkit: inspect installed tools, test a local loopback service, or rebuild
     from the cached Ubuntu packages.
 0. Exit.
@@ -224,8 +223,7 @@ Open **menu 9**:
 
 1. Start interactive Hermes with the selected AirLLM model.
 2. Run/resume `tasks.txt` with AirLLM, then close processes and exit the launcher.
-3. Download/select a model using a public Hugging Face **repository** URL, for example
-   `https://huggingface.co/Qwen/Qwen3-1.7B`.
+3. Show the offline model policy.
 4. Select a downloaded model or enter an existing local Transformers directory.
 5. Edit `tasks.txt`.
 6. Show progress for the AirLLM queue.
@@ -233,7 +231,7 @@ Open **menu 9**:
 
 The installed Qwen3-1.7B is a small starting model for this path. In validation it could
 execute terminal/file actions, but sometimes mishandled exact file contents and review
-instructions. Use a more capable instruction model for demanding autonomous work. Downloads and preparation
+instructions. Use a more capable instruction model for demanding autonomous work. Local preparation
 can take several minutes, especially the first split into layer files. Later launches
 reuse those files. Models must have an instruction/chat template; a model's ability to
 generate text does not establish reliable tool use. Unknown or malformed tool calls,
@@ -257,9 +255,8 @@ the menu and shut down their owned model/agent processes. Ctrl+C interrupts and 
 progress. The service log is `logs/airllm-server.log`.
 
 AirLLM reads Transformers weights, **not GGUF**. It keeps originals and creates layer
-files under `airllm/layers/`. Downloads pin the repository revision, verify weight hashes
-and check space for originals, layers and a reserve. Inference uses CPU float32, without
-CUDA packages or compression that requires CUDA. After downloading, inference is offline.
+files under `airllm/layers/`. Only local model directories are accepted. Inference uses CPU float32, without
+CUDA packages or compression that requires CUDA.
 The CPU adapter leaves per-layer tensor unloading intact but runs expensive Python
 garbage collection once per forward pass and at request cleanup, rather than after every
 layer. Generation progress and timings are recorded in the service log.

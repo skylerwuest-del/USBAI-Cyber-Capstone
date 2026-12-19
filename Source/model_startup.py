@@ -28,7 +28,7 @@ MENU = '''
 
 
 def manual_model(root=ROOT):
-    paths = [path for path, error in installed_models(root) if not error]
+    paths = [path for path, error in installed_models(root, for_ranking=False) if not error]
     if not paths:
         raise RuntimeError('No complete installed GGUF models')
     choice = select([str(path.relative_to((root / 'models').resolve())) for path in paths], 'Installed GGUF models')
@@ -140,7 +140,8 @@ def launch_candidate(path, config, report, root=ROOT):
 def startup_cycle(mode, root=ROOT):
     report = DiagnosticRun(root=root)
     try:
-        config = json.loads((root / 'config.json').read_text())
+        from settings_check import load_settings
+        config = load_settings(root)
         for folder in ('state', 'logs', 'workspace'):
             (root / folder).mkdir(exist_ok=True)
         if mode == 'auto':

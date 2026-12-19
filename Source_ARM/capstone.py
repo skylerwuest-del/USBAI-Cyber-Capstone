@@ -62,22 +62,27 @@ def configure_hermes(config):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--run', action='store_true')
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument('--run', action='store_true')
     parser.add_argument('--tasks', default='tasks.txt')
     parser.add_argument('--state')
     parser.add_argument('--backend', choices=['llama.cpp'], default='llama.cpp')
     parser.add_argument('--model', help='Override the selected local model for this run')
-    parser.add_argument('--chat', action='store_true')
-    parser.add_argument('--query', help='Execute one task through the same autonomous loop')
-    parser.add_argument('--serve-only', action='store_true')
-    parser.add_argument('--check', action='store_true')
-    parser.add_argument('--status', action='store_true')
-    parser.add_argument('--benchmark-installed', action='store_true', help='Explicit offline speed test of compatible installed GGUFs')
+    action.add_argument('--chat', action='store_true')
+    action.add_argument('--query', help='Execute one task through the same autonomous loop')
+    action.add_argument('--serve-only', action='store_true')
+    action.add_argument('--check', action='store_true')
+    action.add_argument('--status', action='store_true')
+    action.add_argument('--benchmark-installed', action='store_true', help='Explicit offline speed test of compatible installed GGUFs')
     parser.add_argument('--fit-session', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.query is not None and not args.query.strip():
+        parser.error('--query requires nonblank text')
+    if args.fit_session and not args.chat:
+        parser.error('--fit-session requires --chat')
     if args.benchmark_installed:
-        if args.backend != 'llama.cpp' or any((args.run, args.query, args.chat, args.serve_only, args.check, args.status, args.model)):
+        if args.model is not None:
             parser.error('--benchmark-installed must be used alone with the GGUF backend')
         from fit_benchmark import run_benchmarks
         return run_benchmarks(ROOT)
@@ -86,7 +91,8 @@ def main(argv=None):
         path = resolve(ROOT, args.state)
         print(path.read_text() if path.exists() else 'No Hermes task-loop progress yet.')
         return 0
-    config = json.loads((ROOT / 'config.json').read_text())
+    from settings_check import load_settings
+    config = load_settings(ROOT)
     config = runtime_config(config, args.backend, args.model)
     config['_interactive_chat'] = not any((args.run, args.query, args.serve_only, args.check))
     for folder in ('state', 'logs', 'workspace'):

@@ -153,12 +153,14 @@ class TemporaryWorkspaceTests(unittest.TestCase):
         self.assertEqual(manager.usage()['files'], 2)  # marker and scratch file
         self.assertEqual(manager.usage()['errors'], [])
 
-    def test_menu_integration_and_active_deferral(self):
-        manager = self.create()
-        with patch.object(tw, '_current', manager), patch('builtins.input', side_effect=['12', '1', '2', '3', 'y', '4', '5', '0']), contextlib.redirect_stdout(io.StringIO()) as output:
+    def test_retired_choices_cannot_dispatch_actions(self):
+        with patch('builtins.input', side_effect=['8', '10', '12', '0']), \
+             patch.object(menu, 'run') as run, patch.object(menu, 'edit') as edit, \
+             patch('subprocess.Popen', side_effect=AssertionError('unexpected child')), \
+             contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(menu.main(), 0)
-        self.assertIn('deferred to shutdown', output.getvalue())
-        self.assertTrue(manager.path.exists())
+        run.assert_not_called()
+        edit.assert_not_called()
 
     def test_shutdown_interrupt_and_offline(self):
         real_workspace = tw.Workspace

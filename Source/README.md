@@ -87,15 +87,14 @@ unified setup prepares the GGUF/Hermes chat stack.
 `bash launch.sh` opens a model-selection menu with choices **1 — LLM Fit**,
 **2 — Use Default AI**, **3 — Manually Select Installed GGUF AI**, and **0 — Exit**.
 There is no separate startup option 4. Each successful selection opens the original
-application menu, preserving options 1–8 and 10. The optional speed benchmark
+application menu with options 1–7, 11 and 0. The optional speed benchmark
 is now **option 11** in that menu and remains available through `--benchmark-installed`.
 
 Selection alone starts no inference or chat. Choose **1 — Start interactive Hermes**
 in the original menu to start the selected model and real Hermes SDK console. The same
 session-only GGUF override is passed to task-queue and serve-only actions. It survives
 returning from chat, but never changes `config.json`. Choosing a new startup/default
-model clears the previous override. Original menu options 5/6 still explicitly save a
-new default, and update the current menu selection after a successful choice.
+model clears the previous override. Option 6 saves an installed model as the new default and updates the session.
 
 LLM Fit uses current hardware and installed metadata, with documented capability
 observations separate from speed scores. Qwen 9B currently has **experimental** tool
@@ -125,10 +124,11 @@ bash launch.sh --status
 bash launch.sh --model models/drop-in/example.gguf --chat
 ```
 
-The menu can run with system Python 3 when the portable interpreter is absent, but
-inference still requires the local bundled `hermes/` and `runtime/llama-server`
-assets. Missing assets produce a logged failure, never an online install or repair.
-The current local bundle has been prepared and real server/SDK startup verified; a fresh download needs `bash setup.sh` first.
+The launch preflight requires the portable interpreter, server and Hermes dependencies.
+Host Python can report missing prerequisites. If the default is unavailable, setup selects the only installed candidate with readable
+GGUF metadata or prompts for a choice when several candidates qualify. Cancelling
+leaves the saved selection intact. Manual startup lists complete shard groups
+even when automatic ranking cannot estimate their memory requirements.
 
 ### Fit policy and limitations
 
@@ -284,18 +284,15 @@ versionable. Ignore rules alone cannot untrack any previously tracked generated 
 | 2 | Edit preordained tasks in `tasks.txt`. |
 | 3 | Run/resume tasks, close owned processes, and exit after accepted completion. |
 | 4 | Show task progress from `state/task-loop.json`. |
-| 5 | Pull a GGUF model from a Hugging Face URL and save its selection. |
+| 5 | Show the offline model policy. |
 | 6 | Select an installed GGUF model. |
 | 7 | Edit standing instructions in `prompt.txt`. |
-| 8 | Serve the selected local model only. |
-| 10 | Inspect the USB toolkit, run its local self-test, or repair cached tools. |
 | 11 | Explicitly benchmark compatible installed GGUF models. |
 | 0 | Exit. |
 
-Menu numbers remain stable for existing launchers: slot 9 is unused. Model downloads
-accept public GGUF repository/file URLs and handle split weights. Original model-page
-URLs can offer matching conversion repositories before quantization selection; check
-the conversion's publisher and model card. Downloaded files are checksum-verified.
+Options 8, 10 and 12 were retired. Option 9 is unused. Runtime menus only
+select installed models. Remote GGUF lookup belongs to setup_models.py.
+Only one action flag may be supplied per invocation.
 
 `CAPSTONE_EDITOR` or `EDITOR` selects the editor; otherwise nano, vim or vi is used.
 Editing saves a `.bak` copy. Models, tasks and progress stay on the USB.
@@ -509,12 +506,7 @@ source toolkit/env.sh
 nmap --version
 ```
 
-**Menu 10** shows tools, runs a self-test against a temporary **127.0.0.1-only** HTTP
-service, or repairs the bundle. The self-test checks real Nmap open-port/service detection,
-Netcat/Ncat connections, Curl responses, passive interface information, CPU OpenCL and a
-synthetic two-candidate Hashcat recovery. It does not scan the connected LAN. Its receipt
-is `logs/toolkit-self-test.json`. Hashcat's first CPU kernel build may take several
-seconds; compiled kernels are cached under `state/tool-home/` on the USB.
+The optional toolkit has no main menu entry. Its status command reports missing files.
 
 John's Debian build expects a per-user `.john/john.conf`. On its first invocation the
 wrapper creates that file in the logged-in user's home only when it is absent; existing
@@ -554,64 +546,11 @@ Upstream references: [Hermes release](https://github.com/NousResearch/hermes-age
 [Ralph loop inspiration](https://github.com/KLIEBHAN/ralph-loop).
 
 
-## Temporary File Management (SOURCE)
+## Temporary storage and offline limits
 
-Launch this version from its own directory with `bash launch.sh`. Select a model
-using the existing startup menu, then choose **12) Temporary File Management** in
-the application menu. `bash launch.sh --chat` also creates managed scratch
-storage, but enters chat directly without the main menu.
-
-Each application supervisor creates a private mode-0700 `/tmp/hermes_session_*`
-workspace using Python's secure `mkdtemp`. `TMPDIR`, `TMP`, `TEMP`, and Python's
-cached temporary location point there. Model servers and Hermes SDK workers inherit
-the scratch path. A launched application subprocess owns a separate workspace.
-This covers temporary files made through the standard temporary APIs; it does not
-move saved chat/task requests, results, logs, or user-created tool outputs.
-
-The submenu displays the exact session ID/path, ownership validation, file and
-directory counts, byte usage, and inspection errors. It never scans `/tmp`.
-Active-session cleanup is conservatively deferred until shutdown, because tools
-or inference may still need files. Confirm the shutdown-cleanup prompt, then exit
-normally. Automatic cleanup also runs without that confirmation on normal exit,
-unwinding errors, Ctrl+C exit, and handled SIGTERM/SIGHUP. Ctrl+C in menus retains
-the existing return-to-menu behavior. Workers and model servers stop through the
-existing shutdown handlers before the supervisor cleans its workspace. Cleanup
-reports whether removal succeeded; missing directories are handled gracefully.
-
-Minimal verification records live on the USB in `state/temporary-sessions/`.
-Recovery reviews only those recorded paths, checking the host boot, current UID,
-private directory permissions, device/inode, and matching random-token marker.
-A directory lock protects active sessions without relying on PID identity. Owned
-model/worker subprocesses inherit the lock, protecting their scratch storage if
-the supervisor crashes. Recovery rechecks the lock and identity immediately before
-confirmed deletion. Symlink substitutions are rejected; descriptor-based deletion
-does not traverse symlinks inside the workspace. Invalid, inaccessible, active,
-or unverifiable records are reported and preserved. Another host/boot's records
-are deliberately preserved for manual investigation; moving the USB does not
-establish ownership on the new host. SIGKILL and power loss cannot run shutdown
-cleanup. Never delete directories merely because their names resemble HERMES.
-
-**Restart requires no setup:** cleanup targets only the verified session directory.
-`models/`, `runtime/`, `hermes/` (Python and installed packages), `toolkit/`,
-configuration, USB caches, persistent sessions, logs, and workspace outputs remain
-on the USB. `setup.sh` delegates preparation to `prepare.py`; setup installs these
-persistent assets, not session scratch dependencies. Cleanup invokes neither setup
-nor package/model downloads. It uses standard-library filesystem operations and
-needs no sudo. If workspace creation fails (including read-only USB metadata),
-startup stops with an error rather than enabling untracked cleanup.
-
-Limitations: third-party engines, GPU drivers, and shell tools may ignore temporary
-environment variables or explicitly write elsewhere. Existing USB runtime caches
-remain persistent; legacy `state/tmp` contents are not automatically removed.
-Detached processes outside the owned worker/server lifecycle are not guaranteed
-to release resources. HERMES does not promise zero host artifacts. Failed cleanup
-is reported without broadening its deletion scope.
-
-Offline validation: `python3 -B -m unittest discover -s tests-hermes`.
-For a real-model check on a prepared USB: run `bash launch.sh`, select the existing
-default AI, inspect menu 12, return and start chat with option 1, ask a short
-question, exit chat, request shutdown cleanup in menu 12, and exit both menus.
-Confirm each reported workspace was removed. Run `bash launch.sh` again, select
-the same model, and ask another question without running setup. To check crash
-recovery, interrupt a disposable session with SIGKILL, ensure its owned workers
-have exited, then review its record using menu 12 option 4 on the same host boot.
+The temporary storage menu was retired. The current supervisor still allocates
+a private session directory under /tmp. It attempts cleanup on normal exit and
+handled interrupts. A crash, forced termination or commands that write outside
+the managed directory may leave files. The launcher sets offline flags for
+model libraries and pip. These flags do not isolate shell commands, agents or
+third-party binaries from the network. Do not assume host isolation.

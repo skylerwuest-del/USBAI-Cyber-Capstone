@@ -242,8 +242,15 @@ class Sessions:
 
 def run_queue(tasks, state_path, config, sessions):
     state = json.loads(state_path.read_text()) if state_path.exists() else {'version': 2, 'tasks': {}}
-    if state.get('version') != 2 or not isinstance(state.get('tasks'), dict):
+    if not isinstance(state, dict) or state.get('version') != 2 or not isinstance(state.get('tasks'), dict):
         raise ValueError('Invalid task-loop state; preserve it before repairing')
+    for key, record in state['tasks'].items():
+        if (not isinstance(record, dict) or not isinstance(record.get('fingerprint'), str)
+                or record.get('status') not in ('pending', 'running', 'completed')
+                or type(record.get('passes')) is not int or record['passes'] < 0
+                or not isinstance(record.get('notes'), list)
+                or not all(isinstance(note, str) for note in record['notes'])):
+            raise ValueError(f'Invalid task-loop record {key!r} in {state_path}. Original preserved.')
     for task in tasks:
         digest = hashlib.sha256(json.dumps(task, sort_keys=True).encode()).hexdigest()
         entry = state['tasks'].get(task['id'], {})

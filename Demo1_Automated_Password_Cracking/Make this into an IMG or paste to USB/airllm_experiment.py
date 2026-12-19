@@ -10,11 +10,10 @@ import shutil
 import subprocess
 import sys
 import time
-import urllib.parse
-import urllib.request
 
 ROOT = Path(__file__).resolve().parent
 AIR = ROOT / 'airllm'
+os.environ.update(HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1')
 os.environ.setdefault('SSL_CERT_FILE', str(ROOT / 'hermes/site-packages/certifi/cacert.pem'))
 
 
@@ -49,60 +48,6 @@ def install():
     if packages.exists():
         shutil.rmtree(packages)
     pending.rename(packages)
-
-
-def model_info(value):
-    if value.startswith('https://'):
-        url = urllib.parse.urlparse(value)
-        if url.hostname != 'huggingface.co':
-            raise ValueError('Use a Hugging Face repository URL')
-        parts = url.path.strip('/').split('/')
-        if len(parts) != 2:
-            raise ValueError('Use https://huggingface.co/owner/repository (Transformers weights, not GGUF)')
-        value = '/'.join(parts)
-    if len(value.split('/')) != 2 or any(x in ('', '.', '..') for x in value.split('/')):
-        raise ValueError('Use owner/repository or a Hugging Face repository URL')
-    endpoint = 'https://huggingface.co/api/models/' + urllib.parse.quote(value, safe='/') + '?blobs=true'
-    from setup import tls_context
-    with urllib.request.urlopen(endpoint, context=tls_context(), timeout=30) as response:
-        info = json.load(response)
-    weights = [f for f in info['siblings'] if f['rfilename'].endswith('.safetensors')]
-    if not weights:
-        weights = [f for f in info['siblings'] if f['rfilename'].endswith('.bin') and 'pytorch_model' in f['rfilename']]
-    if not weights:
-        raise ValueError('This repository has no Transformers weights; AirLLM does not load GGUF')
-    total = sum(f.get('size', 0) for f in weights)
-    if total <= 0:
-        raise ValueError('Model size is unknown; cannot assess USB storage requirements')
-    return value, info['sha'], weights, total
-
-
-def fetch_model(value):
-    repo, revision, weights, total = model_info(value)
-    # Originals and layer files both exist; deliberately keep originals.
-    needed = total * 2 + 1024 ** 3
-    available = shutil.disk_usage(ROOT).free
-    print('Weights: %.2f GB; originals + layers + reserve: %.2f GB; free USB: %.2f GB'
-          % (total / 1e9, needed / 1e9, available / 1e9), flush=True)
-    if needed > available:
-        raise RuntimeError('This model does not fit on this USB with its layer files. Select a smaller model.')
-    from huggingface_hub import snapshot_download
-    destination = AIR / 'models' / (repo.replace('/', '--') + '--' + revision[:12])
-    filenames = [f['rfilename'] for f in weights]
-    patterns = filenames + ['*.json', '*.model', '*.txt', '*.tiktoken', '*.jinja']
-    snapshot_download(repo, revision=revision, local_dir=str(destination), allow_patterns=patterns)
-    for entry in weights:
-        path = destination / entry['rfilename']
-        expected = entry.get('lfs', {}).get('sha256')
-        if not expected:
-            raise RuntimeError('Missing published weight checksum: ' + entry['rfilename'])
-        with path.open('rb') as handle:
-            os.fsync(handle.fileno())
-            digest = hashlib.file_digest(handle, 'sha256').hexdigest()
-        if digest != expected:
-            raise RuntimeError('Weight checksum mismatch: ' + str(path))
-    (destination / 'capstone-source.json').write_text(json.dumps({'repository': repo, 'revision': revision, 'weights': weights}, indent=2))
-    return destination
 
 
 def load_streaming_model(model_path, context=512):
@@ -143,8 +88,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--menu', action='store_true')
     parser.add_argument('--install', action='store_true')
-    parser.add_argument('--prepare', action='store_true', help='Download and select a Transformers model for Hermes')
-    parser.add_argument('--model', help='Hugging Face repository URL, owner/repo, or existing local model directory')
+    parser.add_argument('--prepare', action='store_true', help='Select an installed Transformers model for Hermes')
+    parser.add_argument('--model', help='Existing local model directory')
     parser.add_argument('--prompt', default='Explain what a USB drive is in one sentence.')
     parser.add_argument('--tokens', type=int, default=16)
     parser.add_argument('--context', type=int, default=512)
@@ -153,12 +98,12 @@ def main():
         print('Standalone AirLLM CPU diagnostic. For AirLLM + Hermes, use launch menu 9.\n'
               'It needs Transformers weights and a second set of layer files. GGUF uses llama.cpp.\n'
               'Large models may not fit this 59 GB USB and can be very slow without a GPU.\n'
-              '1) Repair/install the cached CPU environment\n2) Download a model and run a short prompt\n'
+              '1) Repair/install the cached CPU environment\n2) Test an installed model with a short prompt\n'
               '3) Test CPU layer streaming with the tiny synthetic model\nEnter) Back')
         choice = input('Choose: ').strip()
         args.install = choice == '1'
         if choice == '2':
-            args.model = input('Hugging Face repository URL or local model directory: ').strip()
+            args.model = input('Local model directory: ').strip()
             args.prompt = input('Prompt: ').strip() or args.prompt
         if choice == '3':
             args.model, args.prompt, args.tokens, args.context = str(AIR / 'smoke-model'), 'hello world', 4, 128
@@ -177,7 +122,7 @@ def main():
         with experiment_lock():
             path = Path(args.model).expanduser()
             if not path.is_dir():
-                path = fetch_model(args.model)
+                raise ValueError('Offline mode requires an installed model directory')
             if args.prepare:
                 metadata = json.loads((path / 'config.json').read_text())
                 if int(metadata.get('text_config', metadata).get('max_position_embeddings', 16384)) < 8192:

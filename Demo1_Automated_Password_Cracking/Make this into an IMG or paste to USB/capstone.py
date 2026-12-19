@@ -39,7 +39,7 @@ def runtime_config(config, backend, model=None):
         raise ValueError('Select a Transformers model in menu 9 first')
     checkpoint = resolve(ROOT, selected)
     if not checkpoint.is_dir() or not (checkpoint / 'config.json').is_file():
-        raise ValueError('AirLLM needs an installed Transformers model directory; use menu 9 to download one')
+        raise ValueError('AirLLM needs an installed Transformers model directory')
     metadata = json.loads((checkpoint / 'config.json').read_text())
     native = metadata.get('text_config', metadata).get('max_position_embeddings', 16384)
     context = min(int(air.get('context_size', 16384)), int(native))
@@ -87,25 +87,29 @@ def configure_hermes(config):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--run', action='store_true')
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument('--run', action='store_true')
     parser.add_argument('--tasks', default='tasks.txt')
     parser.add_argument('--state')
     parser.add_argument('--backend', choices=['llama.cpp', 'airllm'], default='llama.cpp')
     parser.add_argument('--model', help='Override the selected local model for this run')
     parser.add_argument('--airllm-model', help='Override the selected AirLLM local Transformers directory')
-    parser.add_argument('--chat', action='store_true')
-    parser.add_argument('--query', help='Execute one task through the same autonomous loop')
-    parser.add_argument('--serve-only', action='store_true')
-    parser.add_argument('--check', action='store_true')
-    parser.add_argument('--status', action='store_true')
+    action.add_argument('--chat', action='store_true')
+    action.add_argument('--query', help='Execute one task through the same autonomous loop')
+    action.add_argument('--serve-only', action='store_true')
+    action.add_argument('--check', action='store_true')
+    action.add_argument('--status', action='store_true')
     args = parser.parse_args(argv)
+    if args.query is not None and not args.query.strip():
+        parser.error('--query requires nonblank text')
     args.state = args.state or ('state/airllm-task-loop.json' if args.backend == 'airllm' else 'state/task-loop.json')
     if args.status:
         path = resolve(ROOT, args.state)
         print(path.read_text() if path.exists() else 'No Hermes task-loop progress yet.')
         return 0
-    config = json.loads((ROOT / 'config.json').read_text())
+    from settings_check import load_settings
+    config = load_settings(ROOT)
     config = runtime_config(config, args.backend, args.airllm_model or args.model)
     for folder in ('state', 'logs', 'workspace'):
         (ROOT / folder).mkdir(exist_ok=True)

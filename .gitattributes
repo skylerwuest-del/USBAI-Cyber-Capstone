@@ -1,0 +1,2 @@
+*.sh text eol=lf
+**/portable-diagnostics/run text eol=lf

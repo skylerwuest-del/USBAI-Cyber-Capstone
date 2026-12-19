@@ -108,11 +108,13 @@ def gpu_budget(hardware, config):
     return max(0, max((float(value) * 1024**2 for value in free), default=0) - reserve)
 
 
-def installed_models(root=ROOT):
+def installed_models(root=ROOT, *, for_ranking=True):
     """Reuse split-file rules; confine symlinks and deduplicate canonical paths."""
     store = (root / 'models').resolve()
     paths = {}
-    for candidate in sorted(store.rglob('*.gguf')):
+    for candidate in sorted(store.rglob('*')):
+        if candidate.suffix.lower() != '.gguf':
+            continue
         path = candidate.resolve()
         if path.is_file() and path.is_relative_to(store):
             paths[str(candidate.relative_to(store))] = path
@@ -124,7 +126,7 @@ def installed_models(root=ROOT):
         seen.add(path)
         try:
             group = shard_group(name, paths)
-            error = 'Split GGUF memory estimation not supported in phase 1' if len(group) > 1 else None
+            error = 'Split GGUF memory estimation not supported in phase 1' if for_ranking and len(group) > 1 else None
         except ValueError as exc:
             error = str(exc)
         result.append((path, error))

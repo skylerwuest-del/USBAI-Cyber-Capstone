@@ -33,6 +33,10 @@ def execute(name, arguments, input_text=None, timeout=30):
 
 
 def status():
+    missing = [name for name in VERSIONS if not (ROOT / 'toolkit/bin' / name).is_file()]
+    if missing:
+        print('Optional toolkit unavailable. Missing files: ' + ', '.join(missing))
+        return {}
     records = {}
     for name, arguments in VERSIONS.items():
         result = execute(name, arguments)

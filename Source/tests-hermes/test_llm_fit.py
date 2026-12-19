@@ -129,6 +129,16 @@ class FitTests(unittest.TestCase):
         (self.root / 'models/outside.gguf').symlink_to(outside)
         self.assertEqual(len(fit.installed_models(self.root)), 2)
 
+    def test_manual_split_selection_checks_completeness_independently_of_fit(self):
+        self.a.unlink()
+        first = fixture(self.root / 'models/m-00001-of-00002.gguf')
+        with self.assertRaisesRegex(RuntimeError, 'No complete'):
+            startup.manual_model(self.root)
+        fixture(first.with_name('m-00002-of-00002.gguf'))
+        with patch('builtins.input', return_value='1'):
+            self.assertEqual(startup.manual_model(self.root), first)
+        self.assertFalse(fit.rank_models(self.config, self.hardware, self.root)[0]['eligible'])
+
     def test_no_models(self):
         self.a.unlink()
         self.assertEqual(fit.rank_models(self.config, self.hardware, self.root), [])
@@ -402,7 +412,7 @@ class ExistingLifecycleTests(unittest.TestCase):
             self.assertEqual(capstone.main(['--status']), 0)
 
     def test_cli_model_override_and_queue_still_delegate(self):
-        config = dict(model='saved.gguf', workdir='workspace')
+        config = dict(model='saved.gguf', server='runtime/llama-server', workdir='workspace')
         server = Mock()
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

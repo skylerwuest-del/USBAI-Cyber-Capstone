@@ -1,5 +1,8 @@
 # Demo 1 — Automated Local Password Audit
 
+> Runtime menus only select local models. Setup requires pre-existing demo caches.
+> The CPU weight-cache test requires PyTorch. No automatic test install is performed.
+>
 > **Outdated snapshot:** This demo preserves an older version of the project.
 > The current application is maintained in [Source/](../Source/). This demo does
 > not include all current features, fixes, or setup changes.
@@ -79,9 +82,8 @@ cd "Demo1_Automated_Password_Cracking/Make this into an IMG or paste to USB"
 bash launch.sh
 ```
 
-Use menu **5** to download a GGUF model from a Hugging Face URL, or put compatible
-weights in `models/` and use menu **6** to select them. Downloading requires
-internet access; installed local inference does not. This demo defaults to a
+Menu **5** describes the offline policy. Menu **6** selects installed models.
+This demo defaults to a
 9B model. Small models are useful for launch tests but can be unreliable at
 multi-step tool use and independent review.
 
