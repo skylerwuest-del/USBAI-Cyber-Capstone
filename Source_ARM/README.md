@@ -92,8 +92,8 @@ unified setup prepares the GGUF/Hermes chat stack.
 `bash launch.sh` opens a model-selection menu with choices **1 — LLM Fit**,
 **2 — Use Default AI**, **3 — Manually Select Installed GGUF AI**, and **0 — Exit**.
 There is no separate startup option 4. Each successful selection opens the original
-application menu with options 1–7, 11 and 0. The optional speed benchmark
-is now **option 11** in that menu and remains available through `--benchmark-installed`.
+application menu with options 1–8 and 0. The optional speed benchmark
+is **option 8** in that menu and remains available through `--benchmark-installed`.
 
 Selection alone starts no inference or chat. Choose **1 — Start interactive Hermes**
 in the original menu to start the selected model and real Hermes SDK console. The same
@@ -235,7 +235,7 @@ Automatic ranking uses hardware estimates only. Cached timings, load times and f
 never change selection scores. Passive observations remain available for diagnostics;
 telemetry write failures do not interrupt chat. Direct CLI/queue pathways do not enable this sampler.
 
-For an intentional comparison, choose original application menu option **11**, or run:
+For an intentional comparison, choose original application menu option **8**, or run:
 
 ```bash
 bash launch.sh --benchmark-installed
@@ -293,7 +293,7 @@ versionable. Ignore rules alone cannot untrack any previously tracked generated 
 | 5 | Show the offline model policy. |
 | 6 | Select an installed GGUF model. |
 | 7 | Edit standing instructions in `prompt.txt`. |
-| 11 | Explicitly benchmark compatible installed GGUF models. |
+| 8 | Explicitly benchmark compatible installed GGUF models. |
 | 0 | Exit. |
 
 Options 8, 10 and 12 were retired. Option 9 is unused. Runtime menus only

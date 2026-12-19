@@ -218,7 +218,7 @@ class PerformanceTests(unittest.TestCase):
         with patch.object(bench, 'run_benchmarks', return_value=0) as run:
             self.assertEqual(capstone.main(['--benchmark-installed']), 0)
         run.assert_called_once()
-        with patch('builtins.input', side_effect=['11', '0']), patch.object(bench, 'run_benchmarks') as run, \
+        with patch('builtins.input', side_effect=['8', '0']), patch.object(bench, 'run_benchmarks') as run, \
              contextlib.redirect_stdout(io.StringIO()):
             from menu import main
             self.assertEqual(main(), 0)

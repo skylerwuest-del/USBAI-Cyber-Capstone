@@ -74,7 +74,7 @@ CapStone — local Hermes, terminal only
 5) Show offline model information
 6) Select an installed GGUF model
 7) Edit the AI's standing instructions (prompt.txt)
-11) Test installed GGUF models (optional performance benchmark)
+8) Test installed GGUF models (optional performance benchmark)
 0) Exit''')
         try:
             choice = input('Choose: ').strip()
@@ -100,7 +100,7 @@ CapStone — local Hermes, terminal only
                     active_model = str(selected)
             elif choice == '7':
                 edit('prompt.txt')
-            elif choice == '11':
+            elif choice == '8':
                 from fit_benchmark import run_benchmarks
                 run_benchmarks()
             else:
